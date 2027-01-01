@@ -10,6 +10,8 @@ $regKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ARMSTRONG"
 $record = @{}
 try { $r = Get-Content (Join-Path $dest "install-record.json") -Raw | ConvertFrom-Json; foreach ($p in $r.PSObject.Properties) { $record[$p.Name] = $p.Value } } catch {}
 $answerIndex = 0
+# this script only talks to Ollama on this PC: never through a proxy (VPN apps and antivirus web shields add one)
+try { [System.Net.WebRequest]::DefaultWebProxy = New-Object System.Net.WebProxy } catch {}
 
 function Read-Answer([string]$prompt) {
     if ($Answers) {

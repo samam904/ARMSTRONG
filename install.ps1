@@ -187,7 +187,8 @@ function Find-PyReg {
 function Wait-Ollama([int]$seconds = 40) {
     $end = (Get-Date).AddSeconds($seconds)
     while ((Get-Date) -lt $end) {
-        try { $r = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:11434/api/version" -TimeoutSec 2; if ($r.StatusCode -eq 200) { return $true } } catch {}
+        # straight to Ollama on this PC, never through a proxy (VPN apps and antivirus web shields add one)
+        try { $wc = New-Object System.Net.WebClient; $wc.Proxy = $null; [void]$wc.DownloadString("http://127.0.0.1:11434/api/version"); return $true } catch {}
         Start-Sleep -Milliseconds 700
     }
     return $false

@@ -48,6 +48,12 @@ WINDOW
   Settings > Startup > Window position puts ARMSTRONG in a corner at a size worked out
   from your screen (Windows; on Linux only X11 with xdotool).
 
+DESKTOP APP (optional, Windows)
+  Type 'desktop' (or Settings > Updates > GET THE DESKTOP APP) for ARMSTRONG in its own
+  window with a tray icon. It runs this same ARMSTRONG underneath, so everything you've
+  set up comes with you, and this terminal version keeps working. Its source is in the
+  desktop-src folder on GitHub.
+
 NEEDS
   Python 3.10+, about 45 MB of memory for ARMSTRONG itself, plus whatever the AI model
   needs (shown in Settings > AI model). Music needs Cider or the Spotify app.
@@ -60,6 +66,8 @@ FOR WHOEVER DISTRIBUTES ARMSTRONG (updates without reinstalling)
   2. For each new version: bump VERSION in armstrong/__init__.py, then
         python tools/make_release.py --base-url https://your.site/armstrong/ --notes "What's new"
      and upload both files from dist/ (the zip and latest.json) to that address.
+     To offer the desktop app too, add  --desktop-zip ARMSTRONG-Desktop-<version>.zip
+     --desktop-version <version>  and upload that zip as well.
   Installed copies check on start (and with the 'update' command), verify the download's
   SHA-256, swap in the new program without touching anyone's settings, and keep the
   previous version for 'Settings > Updates > GO BACK A VERSION'. Use https.
