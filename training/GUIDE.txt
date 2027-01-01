@@ -1,0 +1,156 @@
+ARMSTRONG: YOUR OWN AI MODELS, STEP BY STEP
+============================================
+
+There are two parts:
+  PART A  Switch ARMSTRONG to its own engine (about 30 minutes). Do this first: from then on ARMSTRONG runs
+          without Ollama, with a small model for instant replies and the 9B for everything else.
+  PART B  Train your own versions of those two models (one night plus one afternoon, about 30 minutes of
+          your time). Optional, and you can do it whenever you like.
+
+Everything big goes on your D: drive.
+
+
+PART A: ARMSTRONG'S OWN ENGINE
+------------------------------
+A1. Publish the update (see "READ ME FIRST.txt" in github update 2): release v1.4.0 with its four files,
+    and the repository files.
+
+A2. Open ARMSTRONG. It offers 1.4.0: install it (or type  update ). It restarts by itself.
+
+A3. Put the engine's files on D:. In ARMSTRONG type:
+        engine folder D:\ARMSTRONG
+    (or Settings > AI model > Engine folder > KEEP THE ENGINE'S FILES HERE)
+
+A4. Set it up. Type:
+        engine setup
+    It downloads llama.cpp (the CUDA build for your RTX card) and the two models: Qwen3.5 0.8B and 9B,
+    both uncensored. If Ollama already has huihui_ai/qwen3.5-abliterated 0.8B and 9B, it reuses those
+    files and downloads nothing. Otherwise it's about 7 GB. One line in the chat shows the progress,
+    and you can keep chatting while it works. When it's done it switches over by itself.
+
+A5. Check it. Type  engine  to see both models, and the engine folder on D:.
+    Try "hey" (the small model answers almost instantly) and "play something by Queen" (the 9B uses the tool).
+
+A6. The desktop app: Settings > Updates > THE DESKTOP APP > UPDATE (to 2.1.0). Its Settings > AI model page
+    has the same engine controls.
+
+Handy commands:
+    engine unload        free the graphics memory before a game (the models reload with your next message)
+    engine quick off     let the 9B answer everything (slower start, same quality)
+    engine ollama        go back to Ollama        engine native   come back to ARMSTRONG's own engine
+Closing ARMSTRONG also frees the graphics memory.
+
+
+PART B: TRAINING YOUR OWN MODELS
+--------------------------------
+What happens: an open-source teacher model (Qwen3.6-35B) runs on your PC and writes thousands of practice
+conversations using ARMSTRONG's real tools, including about 2,000 research conversations with real web
+searches. Then your 0.8B and 9B learn from them. No online AI is involved. Your accounts and files aren't
+touched, and the practice data uses made-up names and devices.
+
+Before you start
+  [ ] Part A is done (ARMSTRONG 1.4.0 with its own engine working).
+  [ ] About 100 GB free on D: (the busiest moment). It shrinks back to about 7-9 GB at the end.
+  [ ] The NVIDIA driver is up to date (any from 2025 or later). GeForce Experience or the NVIDIA app can update it.
+  [ ] Mullvad on, if you'd like the practice searches to go through it (optional).
+  [ ] Keep the PC plugged in. The kit stops it going to sleep by itself, and the screen can still turn off.
+  [ ] No games during STEP 2 and STEP 4 (they use the whole graphics card). Browsing and music are fine.
+      The kit unloads ARMSTRONG's and Ollama's models by itself when it needs the card.
+
+STEP 0  Put the kit on D:
+  Unzip "ARMSTRONG training kit.zip" so you have D:\ARMSTRONG training kit\ with the STEP files in it.
+
+STEP 1  Set up (1-2 hours, mostly downloading about 24 GB)
+  Double-click "STEP 1 - set up.cmd".
+  - It asks where to keep its files. Press Enter for D:\ARMSTRONG-training.
+  - If Python 3.12 isn't installed, it offers to install it: type y. (ARMSTRONG itself isn't changed.)
+  - It installs the training tools and downloads the two models to train.
+  - It ends with a real 2-5 minute training test and tells you how long the full training will take on your PC.
+  If anything stops it, run it again: it carries on.
+
+STEP 2  The teacher writes the training data (overnight, about 8-10 hours)
+  Double-click "STEP 2 - make the training data (overnight).cmd" and leave it.
+  - It checks how much memory is free. With 12 GB or more it uses the full teacher (about 21 GB download).
+    With 8-12 GB it uses a slightly smaller version that fits on the graphics card. With less, it lists the
+    programs using the most memory so you can close a few.
+  - It shows how many examples are made and how long is left. It saves as it goes, so if you stop it or the
+    PC restarts, run it again and it carries on.
+  - "Thrown away" counts are normal: refusals, broken tool calls, made-up links and weak research are
+    deliberately binned.
+
+STEP 3  Train the small model (20-40 minutes)
+  Double-click "STEP 3 - train the small model.cmd".
+
+STEP 4  Train the main model (3-5 hours)
+  Double-click "STEP 4 - train the main model.cmd".
+  It trains in 8-bit. If the graphics memory runs out, it switches to 4-bit by itself. It saves a checkpoint
+  every so often, so a stop just means running it again.
+
+STEP 5  Convert and test (about an hour)
+  Double-click "STEP 5 - convert and test.cmd". It makes the final files (9B about 5.7 GB, 0.8B about 0.9 GB)
+  and then tests them on examples they never saw. It prints a table comparing your new models with the
+  ones ARMSTRONG uses now:
+  right tool picked, complete tool calls, not searching for things it should know, no refusals of harmless
+  requests, no made-up links, the search exam (searched, searches per question, words per search, read a
+  page, only real links), time to first words and writing speed.
+  The table is also saved in D:\ARMSTRONG-training\reports.
+
+STEP 6  Use them in ARMSTRONG (a minute)
+  Double-click "STEP 6 - use it in ARMSTRONG.cmd". The files move into ARMSTRONG's engine folder on D:, and
+  ARMSTRONG switches to them. Type  engine  in ARMSTRONG to see "ARMSTRONG 9B v1" and "ARMSTRONG 0.8B v1".
+  Changed your mind? Open a Command Prompt in the kit folder and run:
+      "STEP 6 - use it in ARMSTRONG.cmd" --undo
+
+STEP 7  Clean up (a minute)
+  Double-click "STEP 7 - clean up.cmd" and choose:
+    1  Keep only what ARMSTRONG uses (about 7 GB, in D:\ARMSTRONG)
+    2  Keep the training data too (about 1-2 GB more), so retraining skips the overnight step (recommended)
+    3  Only remove temporary files (keeps about 50 GB, for retraining straight away)
+  ARMSTRONG's own models are never deleted by this.
+
+Shortcut: after STEP 1, "RUN ALL (steps 2 to 6).cmd" does steps 2 to 6 in one go (about 14-18 hours). It
+skips anything already finished, so after a stop just run it again.
+
+
+WHAT EACH STEP USES
+-------------------
+                        Time            Graphics memory   RAM        Disk (D:)
+  1 Set up              1-2 h           -                 -          +24 GB
+  2 Training data       8-10 h          all 16 GB         10-12 GB   +21 GB (teacher)
+  3 Small model         20-40 min       4-6 GB            ~8 GB      +1 GB
+  4 Main model          3-5 h           11-15 GB          8-10 GB    +2 GB
+  5 Convert and test    about 1 h       up to 16 GB       ~10 GB     +35 GB for a while, then removed
+  Afterwards            -               8-9 GB in use     1-2 GB     7-9 GB (STEP 7 choice 1 or 2)
+
+
+IF SOMETHING GOES WRONG
+-----------------------
+The details are always in D:\ARMSTRONG-training\logs\kit.log.
+
+"PyTorch can't use the graphics card"
+    Update the NVIDIA driver, restart the PC, and run STEP 1 again.
+"Ran out of graphics memory" (STEP 4)
+    Close games, video and other AI apps, and run STEP 4 again (it carries on). If it happens again, open
+    config.json in the kit folder and, under "main", change "max_seq_length" to 4096, then run STEP 4 again.
+"There isn't enough free memory for the teacher"
+    Close the programs it lists (browsers with lots of tabs are the usual cause) and run STEP 2 again.
+Lots of "web example without real results" in STEP 2
+    The search engine is slowing it down. The kit pauses by itself and carries on. Switching Mullvad on or
+    to another server can help. To skip real searches entirely, set "real_web" to false in config.json
+    (the model gets fewer research examples).
+STEP 1 fails installing Unsloth or Triton on Windows
+    Run STEP 1 again first (it carries on). If it keeps failing, plan B is WSL (Linux inside Windows):
+    install it with "wsl --install" in an admin Command Prompt, restart, open Ubuntu, then run
+        bash "/mnt/d/ARMSTRONG training kit/setup.sh"
+    and use /mnt/d/ARMSTRONG-training as the work folder. Then run the steps with the Python it prints.
+The new model seems worse than the old one
+    Use STEP 6 with --undo (above) and send me the test report from the reports folder. We'll adjust
+    the data and retrain.
+
+
+PRIVACY
+-------
+What goes online during training: downloads from GitHub (llama.cpp), Hugging Face (the models) and PyTorch,
+plus the practice web searches in STEP 2 (made-up questions like "rtx 5060 ti reviews", never anything about
+you), sent from your PC through Mullvad if it's on. Nothing is uploaded, and the download tools' telemetry
+is switched off. The finished models contain no personal data, so they're safe to share if you ever want to.

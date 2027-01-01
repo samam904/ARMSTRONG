@@ -1,0 +1,16 @@
+# ARMSTRONG training kit. PyTorch (CUDA build) is installed first by setup; these go on top.
+unsloth
+unsloth_zoo
+transformers>=5.2
+peft
+accelerate
+bitsandbytes>=0.45
+datasets
+huggingface_hub
+safetensors
+sentencepiece
+protobuf
+jinja2
+numpy
+flash-linear-attention
+triton-windows; sys_platform == "win32"

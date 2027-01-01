@@ -1,0 +1,69 @@
+{
+  "_read_me": "Settings for ARMSTRONG's model training kit. The defaults suit an RTX 5060 Ti 16 GB with 32 GB of RAM.",
+  "work_dir": "",
+  "_work_dir": "Where downloads, data and checkpoints go (needs about 100 GB free). Empty = %LOCALAPPDATA%\\ARMSTRONG\\training",
+  "main": {
+    "base": "huihui-ai/Huihui-Qwen3.5-9B-abliterated",
+    "name": "ARMSTRONG 9B",
+    "quant": "Q4_K_M",
+    "load": "8bit",
+    "_load": "8bit fits 16 GB and stays close to full quality; if it runs out of memory the kit switches to 4bit by itself",
+    "max_seq_length": 6144,
+    "lora_r": 32,
+    "lora_alpha": 32,
+    "learning_rate": 0.0001,
+    "epochs": 2,
+    "batch_size": 1,
+    "grad_accum": 8,
+    "_max_seq_length": "research conversations with page reads are long; 6144 fits the 16 GB card at batch size 1"
+  },
+  "quick": {
+    "base": "huihui-ai/Huihui-Qwen3.5-0.8B-abliterated",
+    "name": "ARMSTRONG 0.8B",
+    "quant": "Q8_0",
+    "load": "16bit",
+    "max_seq_length": 2048,
+    "lora_r": 64,
+    "lora_alpha": 64,
+    "learning_rate": 0.0002,
+    "epochs": 3,
+    "batch_size": 8,
+    "grad_accum": 2
+  },
+  "teacher": {
+    "_about": "An open-source model that runs on your PC and writes the training examples. No online AI is used.",
+    "candidates": [
+      [
+        "ggml-org/Qwen3.6-35B-A3B-GGUF",
+        "Q4_K_M\\.gguf$"
+      ],
+      [
+        "unsloth/Qwen3.6-35B-A3B-GGUF",
+        "UD-Q4_K_M\\.gguf$"
+      ],
+      [
+        "mradermacher/Huihui-Qwen3.5-35B-A3B-abliterated-GGUF",
+        "\\.Q4_K_M\\.gguf$"
+      ]
+    ],
+    "context": 16384,
+    "parallel": 4,
+    "n_cpu_moe": null,
+    "_n_cpu_moe": "null = let llama.cpp fit it into your graphics memory by itself; a number keeps that many layers' experts in RAM",
+    "_context": "room for each conversation the teacher writes (research ones with page reads are long)"
+  },
+  "data": {
+    "main_examples": 7000,
+    "quick_examples": 8000,
+    "thinking_share": 0.3,
+    "_thinking_share": "part of the hard examples that keep the model's step-by-step thinking, so 'Think before answering' still works",
+    "real_web": true,
+    "_real_web": "web and research examples use real searches from your PC (through Mullvad if it's on), so the model learns to research the internet as it is",
+    "real_web_max": 8000,
+    "held_out": 0.04,
+    "seed": 7,
+    "_real_web_max": "the most web tool calls while making data (about 2,000 research conversations use several each)",
+    "research_min_score": 7,
+    "_research_min_score": "research examples are marked out of 10 by the teacher; only ones at or above this are kept"
+  }
+}
