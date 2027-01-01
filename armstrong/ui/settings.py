@@ -40,8 +40,8 @@ def section_status():
     else:
         music_ok = prov != "none" and music.provider().ready()[0]
     return {"custom": True, "startup": None, "music": music_ok,
-            "home": s["home_enabled"] and bool(home.devices()), "model": bool(s["model"]), "mail": mail.configured(),
-            "web": bool(s["web"]["overview"] and s["model"]),
+            "home": s["home_enabled"] and bool(home.devices()), "model": bool(s["model"]) or (s.get("engine") == "native" and bool((s.get("brain") or {}).get("models", {}).get("main"))), "mail": mail.configured(),
+            "web": bool(s["web"]["overview"] and (s["model"] or s.get("engine") == "native")),
             "updates": bool(updater.channel_url()), "help": None, "memory": memory.enabled()}
 
 
@@ -652,8 +652,26 @@ class SettingsScreen(ModalScreen):
     def _model(self, s):
         hw = models.hardware()
         gpu = f"{hw['gpu']} with {hw['vram']:.0f} GB" if hw["gpu"] else "no NVIDIA GPU found (models run on the CPU)"
+        bc = s.get("brain", {}) or {}
         yield from self._sec("model",
             H("YOUR COMPUTER"), note(f"{hw['ram']:.0f} GB RAM, {hw['cpus']} CPU threads, {gpu}"),
+            Static(""), H("ARMSTRONG'S OWN ENGINE (FASTEST, NO OLLAMA)"),
+            note("Runs the AI with llama.cpp directly, like PewDiePie's Ajax: a small model answers greetings and small talk "
+                 "almost instantly, and a 9B model does everything else (music, home, mail, the web, code). Both stay loaded, "
+                 "so replies start straight away. The first SET UP downloads about 7 GB (less if Ollama already has the "
+                 "models). Everything runs on this PC and only this PC can talk to it."),
+            Static("", id="brain-status", classes="accent wrap", markup=False),
+            ProgressBar(total=100, show_eta=False, id="brain-prog"),
+            row(Btn("SET UP", on_press=self._brain_setup), Btn("USE IT", on_press=lambda: self._brain_use("native")),
+                Btn("USE OLLAMA", on_press=lambda: self._brain_use("ollama")), Btn("UNLOAD", on_press=self._brain_unload),
+                Btn("UPDATE THE ENGINE", on_press=lambda: self._brain_setup(True))),
+            row(Static("Engine folder"), Input(placeholder=r"e.g. D:\ARMSTRONG  (where llama.cpp and the models go, about 7 GB)", id="brain-folder"), classes="field"),
+            row(Btn("BROWSE...", on_press=self._brain_browse), Btn("KEEP THE ENGINE'S FILES HERE", on_press=self._brain_folder)),
+            XCheckbox("Quick replies from the small model (greetings, thanks, small talk)", bc.get("quick_replies", True), id="brain-quick"),
+            XCheckbox("Speed boost: the main model guesses ahead when its file supports it", bc.get("speedup", True), id="brain-speed"),
+            note("UNLOAD frees the graphics memory (for a game); the models load again with your next message. The main model "
+                 "also unloads by itself after the keep-alive time when you chose 'While gaming' in setup. Everything below "
+                 "is for Ollama, which ARMSTRONG uses when its own engine is off."),
             Static(""), H("WHAT SHOULD YOUR ASSISTANT DO?"),
             *[XCheckbox(label, key in ("chat", "tools"), id=f"ft-{key}") for key, label in models.FEATURES.items()],
             Static("", id="ft-needs", classes="accent", markup=False),
@@ -889,6 +907,8 @@ class SettingsScreen(ModalScreen):
         if self._jump_to:
             self.call_after_refresh(lambda: self.call_after_refresh(self._jump, self._jump_to))
         self.query_one("#model-prog").display = False
+        self.query_one("#brain-prog").display = False
+        self._brain_refresh()
         self.query_one("#vz-preview", Viz).start(dict(store.get("visualizer"), enabled=True))
 
     def _nw_tick_preview(self):
@@ -988,6 +1008,9 @@ class SettingsScreen(ModalScreen):
         if key:
             self._save_path(key, e.value)
             self._marks()
+        if e.checkbox.id in ("brain-quick", "brain-speed"):
+            from armstrong.services import brain
+            brain.set_option("quick_replies" if e.checkbox.id == "brain-quick" else "speedup", e.value)
         if e.checkbox.id == "sp-double":
             self._preview_art()
         if e.checkbox.id == "nw-themecol":
@@ -1441,6 +1464,65 @@ class SettingsScreen(ModalScreen):
                 threading.Thread(target=go, daemon=True).start()
         else:
             il.append(ListItem(Label("Ollama isn't installed. Get it free from ollama.com (it runs the AI), then come back here.", markup=False)))
+
+    # ---------------------------------------------------------------- ARMSTRONG's own engine
+    def _brain_refresh(self):
+        from armstrong.services import brain
+        try:
+            self.query_one("#brain-status", Static).update(brain.status_text())
+        except Exception:
+            pass
+
+    def _brain_setup(self, update=False):
+        from armstrong.services import brain
+        bar = self.query_one("#brain-prog", ProgressBar)
+        bar.display = True
+        bar.update(total=100, progress=0)
+
+        app = self.app
+
+        def safe(fn, *a, **k):                   # Settings may have been closed meanwhile: the setup carries on anyway
+            try:
+                app.call_from_thread(fn, *a, **k)
+            except Exception:
+                pass
+
+        def prog(text, pct=None):
+            safe(self._status, "#brain-status", text)
+            if pct is not None:
+                safe(bar.update, progress=pct)
+
+        def go():
+            ok, msg = brain.run_setup(prog, update_runtime=update)
+            safe(setattr, bar, "display", False)
+            safe(app.say, msg, "accent" if ok else "alert")
+            return msg
+        self._status("#brain-status", "Starting... (you can close Settings: it carries on, and the chat says when it's done)")
+        self._thread(go, "#brain-status")
+
+    def _brain_browse(self):
+        def pick():
+            p = models.pick_folder("Choose where ARMSTRONG keeps its engine and models")
+            if p:
+                self.app.call_from_thread(lambda: setattr(self.query_one("#brain-folder", Input), "value", p))
+        threading.Thread(target=pick, daemon=True).start()
+
+    def _brain_folder(self):
+        from armstrong.services import brain
+        where = self.query_one("#brain-folder", Input).value.strip()
+        if not where:
+            return self._status("#brain-status", "Type or BROWSE to a folder first, e.g. D:\\ARMSTRONG")
+        self._status("#brain-status", f"Moving the engine's files to {brain.target_for(where)}...")
+        self._thread(lambda: brain.move_to(where, lambda t, p=None: None) + "\n" + brain.status_text(), "#brain-status")
+
+    def _brain_use(self, engine):
+        from armstrong.services import brain
+        self._status("#brain-status", brain.use(engine) + "\n" + brain.status_text())
+
+    def _brain_unload(self):
+        from armstrong.services import brain
+        brain.stop()
+        self._status("#brain-status", "Both models are unloaded; they load again with your next message.\n" + brain.status_text())
 
     def _model_install(self):
         idx = self.query_one("#model-list", ListView).index

@@ -1,11 +1,11 @@
-ARMSTRONG Desktop 2.0.0
+ARMSTRONG Desktop 2.1.0
 =======================
 
 The desktop app for ARMSTRONG: its own window and tray icon, in the same green retro style, with every
 feature of ARMSTRONG (music, home devices, mail, web search and reader, widgets, themes, memory, updates).
 
 WHAT IT NEEDS
-- ARMSTRONG 1.3.1 or newer, installed. The desktop app runs that same ARMSTRONG underneath, so your
+- ARMSTRONG 1.4.0 or newer, installed. The desktop app runs that same ARMSTRONG underneath, so your
   settings, memories, widgets, music and home set-ups are shared, and the terminal version keeps working.
 - Windows 10 or 11 with Microsoft Edge WebView2 (already part of Windows 11).
 

@@ -37,6 +37,10 @@ def auto_allowed(model=""):
     """Can the AI save memories by itself? Only bigger models: tiny ones save junk."""
     if not (enabled() and settings()["auto"]):
         return False
+    if not model:
+        from armstrong.services import brain
+        if brain.active():
+            return True                   # ARMSTRONG's own engine saves memories with its main model (9B)
     return not small_model(model or store.get("model") or "")
 
 

@@ -430,16 +430,17 @@ def _windows_of(image):
     return found
 
 
-def hide_windows(image, seconds=25):
+def hide_windows(image, seconds=25, stop=None):
     """Keep a program's windows out of sight while it starts (Electron apps often show their window a few times).
-    The program keeps running (and usually keeps its tray icon); show_windows brings it back."""
+    The program keeps running (and usually keeps its tray icon); show_windows brings it back. `stop` (a
+    threading.Event) ends the hiding early, e.g. when ARMSTRONG has to bring the window up after all."""
     if not WIN:
         return
     import ctypes
     from ctypes import wintypes
     ctypes.windll.user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
     end, quiet = time.time() + seconds, 0
-    while time.time() < end:
+    while time.time() < end and not (stop is not None and stop.is_set()):
         wins = _windows_of(image)
         for w in wins:
             ctypes.windll.user32.ShowWindow(w, 0)                    # SW_HIDE

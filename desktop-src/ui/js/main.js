@@ -654,7 +654,7 @@ function showSplash(sp) {
     if (n < lines.length) { n = Math.min(lines.length, n + Math.max(1, Math.floor(lines.length / 25))); artEl.textContent = lines.slice(0, n).join("\n"); return; }
     if (!sp.show_loader || step > 14) { clearInterval(timer); setTimeout(close, 250); return; }
     step++;
-    const pct = Math.round(step / 14 * 100), filled = Math.round(step / 14 * 16);
+    const pct = Math.round(step / 14 * 100), filled = Math.max(0, Math.min(16, Math.round(step / 14 * 16)));
     load.innerHTML = `<span class="accent">[ ${"|/-\\"[step % 4]} ] INITIALIZING</span>\n<span class="dim">[</span>${"█".repeat(filled)}<span class="dim">${"░".repeat(16 - filled)}] </span><span class="accent">${pad(Math.min(pct, 100), 3)}%</span>`;
   }, 16);
   const skip = () => { close(); window.removeEventListener("keydown", skip, true); };

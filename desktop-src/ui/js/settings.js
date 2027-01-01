@@ -602,7 +602,28 @@ BUILD.model = (sec, S) => {
     await run(() => call("models.move", { target: plan.target }, 24 * 3600000), "drive-status");
     drives(); fillInstalled();
   };
-  sec.append(H3("YOUR COMPUTER"), comp, el("div", { style: { height: "1em" } }), H3("WHAT SHOULD YOUR ASSISTANT DO?"),
+  // ARMSTRONG's own engine (llama.cpp, no Ollama): a small model for instant small talk + the 9B for everything else
+  const bc = S.brain || {};
+  const brainStatus = status("brain-status");
+  const brainFolder = inp("brain-folder", "", { placeholder: "e.g. D:\\ARMSTRONG  (where llama.cpp and the models go, about 7 GB)" });
+  const brainRefresh = async () => { try { const r = await call("brain.status", {}, 30000); brainStatus.textContent = r.text + (r.busy ? "\n(setting up now: the progress also shows in the chat)" : ""); } catch (e) { /* engine busy */ } };
+  const brainBtn = (label, fn) => btn(label, async () => { await fn(); brainRefresh(); });
+  sec.append(H3("YOUR COMPUTER"), comp, el("div", { style: { height: "1em" } }),
+    H3("ARMSTRONG'S OWN ENGINE (FASTEST, NO OLLAMA)"),
+    note("Runs the AI with llama.cpp directly, like PewDiePie's Ajax: a small model answers greetings and small talk almost instantly, and a 9B model does everything else (music, home, mail, the web, code). Both stay loaded, so replies start straight away. The first SET UP downloads about 7 GB (less if Ollama already has the models). Everything runs on this PC and only this PC can talk to it."),
+    brainStatus, progressBar("brain-prog"),
+    row(brainBtn("SET UP", () => call("brain.setup", { update: false })),
+      brainBtn("USE IT", () => run(() => call("brain.use", { engine: "native" }), "brain-status")),
+      brainBtn("USE OLLAMA", () => run(() => call("brain.use", { engine: "ollama" }), "brain-status")),
+      brainBtn("UNLOAD", () => run(() => call("brain.unload", {}), "brain-status")),
+      brainBtn("UPDATE THE ENGINE", () => call("brain.setup", { update: true }))),
+    field("Engine folder", brainFolder),
+    row(btn("BROWSE...", async () => { const p = await pickFolder("Choose where ARMSTRONG keeps its engine and models"); if (p) brainFolder.value = p; }),
+      brainBtn("KEEP THE ENGINE'S FILES HERE", () => brainFolder.value.trim() ? run(() => call("brain.move", { folder: brainFolder.value.trim() }), "brain-status") : setStatus("brain-status", "Type or BROWSE to a folder first, e.g. D:\\ARMSTRONG"))),
+    check("Quick replies from the small model (greetings, thanks, small talk)", bc.quick_replies !== false, (v) => call("brain.set", { name: "quick_replies", value: v }), "brain-quick"),
+    check("Speed boost: the main model guesses ahead when its file supports it", bc.speedup !== false, (v) => call("brain.set", { name: "speedup", value: v }), "brain-speed"),
+    note("UNLOAD frees the graphics memory (for a game); the models load again with your next message. The main model also unloads by itself after the keep-alive time when you chose 'While gaming' in setup. Everything below is for Ollama, which ARMSTRONG uses when its own engine is off."),
+    el("div", { style: { height: "1em" } }), H3("WHAT SHOULD YOUR ASSISTANT DO?"),
     ...ST.features.map(([k, label]) => check(label, wanted.has(k), (v) => { v ? wanted.add(k) : wanted.delete(k); info(); }, "ft-" + k)),
     needs, el("div", { style: { height: "1em" } }), H3("(i) RECOMMENDED FOR HOW YOU'LL USE IT"), rec,
     el("div", { style: { height: "1em" } }), H3("MODELS"), note("[+] runs well here   [~] runs, but slowly (on the CPU)   [x] too big for this computer"), cat,
@@ -629,7 +650,7 @@ BUILD.model = (sec, S) => {
     check("Load the AI when ARMSTRONG starts (the first reply doesn't wait)", S.warm_up !== false, (v) => call("settings.set", { path: "warm_up", value: v }), "ai-warm"),
     check("Think before answering (smarter on hard questions, but much slower)", !!S.think, (v) => call("settings.set", { path: "think", value: v }), "ai-think"),
     note("Replies are fastest with a model marked [+] for this computer. The first message after a few idle minutes reloads the AI, which takes a few seconds."));
-  info(); fillInstalled(); drives();
+  info(); fillInstalled(); drives(); brainRefresh();
 };
 
 // ---------------------------------------------------------------- MEMORY

@@ -48,6 +48,12 @@ WINDOW
   Settings > Startup > Window position puts ARMSTRONG in a corner at a size worked out
   from your screen (Windows; on Linux only X11 with xdotool).
 
+ARMSTRONG'S OWN AI ENGINE (no Ollama)
+  Type 'engine setup' (or Settings > AI model > SET UP). ARMSTRONG runs llama.cpp itself
+  with a small model for instant replies and a 9B model for everything else, both kept
+  loaded. 'engine folder D:\ARMSTRONG' keeps its files on another drive, 'engine unload'
+  frees the graphics memory, and 'engine ollama' switches back to Ollama.
+
 DESKTOP APP (optional, Windows)
   Type 'desktop' (or Settings > Updates > GET THE DESKTOP APP) for ARMSTRONG in its own
   window with a tray icon. It runs this same ARMSTRONG underneath, so everything you've

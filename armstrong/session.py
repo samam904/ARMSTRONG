@@ -165,6 +165,16 @@ class Session:
         switch_model(tag, auto) is the app's way of downloading and switching to another model."""
         from armstrong.services import models as _m
         threading.Thread(target=self.music_background, daemon=True).start()
+        from armstrong.services import brain
+        if brain.active():                    # ARMSTRONG's own engine: load the small model, then the main one
+            if store.get("warm_up", True):
+                for role in (("quick", "main") if brain.quick_on() else ("main",)):
+                    try:
+                        brain.start(role)
+                    except Exception as e:
+                        self.say(f"ARMSTRONG's own engine: {e}", "warning")
+                        break
+            return
         model = store.get("model")
         if not _m.ollama_running():
             _m.start_ollama()                 # installed but not running (e.g. its tray icon was closed): start it quietly

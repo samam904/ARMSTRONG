@@ -736,6 +736,10 @@ class ArmstrongApp(App):
             self._install_update()
         elif r.action == "desktop_install":
             self._desktop_install()
+        elif r.action == "brain_setup":
+            self._brain_setup(r.arg or "")
+        elif r.action == "brain_move":
+            self._brain_move(r.arg)
         elif r.action == "arrange":
             self.action_arrange()
         elif r.action == "timer":
@@ -1075,6 +1079,40 @@ class ArmstrongApp(App):
         self.call_from_thread(self.say, f"Updated to {m['version']}. Restarting...", "accent")
         time.sleep(1.5)
         self.call_from_thread(self.restart_app)
+
+    @work(thread=True, exclusive=True, group="brain")
+    def _brain_setup(self, arg=""):
+        """ARMSTRONG's own engine: llama.cpp + the small and main models, tested, then switched over. One chat line
+        shows the progress and is updated in place."""
+        from armstrong.services import brain
+        line = [None]
+        last = {"text": "", "at": 0.0}
+
+        def show(text, kind="dim"):
+            t = themes.current()
+            if line[0] is None:
+                line[0] = self.say(text, kind)
+            else:
+                line[0].update(Text(text, style=t["dim"] if kind == "dim" else t["primary"]))
+
+        def prog(text, pct=None):
+            shown = text + (f"  {pct}%" if pct is not None else "")
+            if shown != last["text"] and (time.time() - last["at"] > 0.5 or pct in (None, 100)):
+                last.update(text=shown, at=time.time())
+                self.call_from_thread(show, shown)
+        ok, msg = brain.run_setup(prog, update_runtime=(arg == "update"))
+        self.call_from_thread(self.say, msg, "accent" if ok else "alert")
+        if ok:
+            self.call_from_thread(self.settings_changed)
+
+    @work(thread=True, exclusive=True, group="brain")
+    def _brain_move(self, folder):
+        from armstrong.services import brain
+        try:
+            msg = brain.move_to(folder)
+        except Exception as ex:
+            msg = f"Couldn't move the engine's files: {ex}"
+        self.call_from_thread(self.say, msg, "accent")
 
     @work(thread=True, exclusive=True, group="desktop")
     def _desktop_install(self):

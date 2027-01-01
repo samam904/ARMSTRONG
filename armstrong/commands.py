@@ -70,6 +70,8 @@ HELP = [
         ("status", "memory, disk, GPU and uptime"),
         ("update", "install the newest version from GitHub and restart ('update check' only checks)"),
         ("desktop", "get the desktop app (a proper window, same settings and memories), or open it if you have it"),
+        ("engine / engine setup", "ARMSTRONG's own AI engine: no Ollama, a small model for instant replies plus the 9B ('engine ollama' switches back)"),
+        ("engine folder <folder>", "keep the engine's files (about 7 GB) somewhere else, e.g. engine folder D:\\ARMSTRONG"),
         ("clear", "clear the chat"),
         ("(click a code block)", "copies it; select text and press Ctrl+C to copy, Ctrl+V to paste"),
         ("help", "this list"),
@@ -162,7 +164,7 @@ ADD_RE = re.compile(r"^add(?:\s+song)?(?:\s+(?P<song>.+?))?\s+to\s+(?:the\s+)?pl
 REMOVE_RE = re.compile(r"^remove(?:\s+song)?\s+(?P<song>.+?)\s+from\s+(?:the\s+)?playlist\s+(?P<pl>.+)$", re.I)
 WORDS = {"sources", "articles", "dim", "warm", "cool", "cold", "scene", "scenes", "search", "google", "mailbox", "inbox", "unread", "read", "launch", "timer", "note", "notes", "calc", "time", "weather", "arrange", "layout", "widgets", "theme", "themes", "viz", "help", "settings", "song", "songs", "web", "play", "pause", "stop", "skip", "next", "back", "previous", "prev", "shuffle", "queue",
          "playlist", "playlists", "add", "remove", "recent", "vol", "volume", "open", "mail", "email", "games", "game", "steam", "image",
-         "home", "devices", "on", "off", "toggle", "name", "status", "update", "clear", "cls", "quit", "exit", "remember", "memories", "memory", "forget", "patch", "patchnotes", "changelog", "changes", "model", "y", "n", "yes", "no", "music", "widget", "widgets", "desktop"}
+         "home", "devices", "on", "off", "toggle", "name", "status", "update", "clear", "cls", "quit", "exit", "remember", "memories", "memory", "forget", "patch", "patchnotes", "changelog", "changes", "model", "y", "n", "yes", "no", "music", "widget", "widgets", "desktop", "engine"}
 
 
 class Commands:
@@ -790,6 +792,50 @@ class Commands:
 
     def c_status(self, rest, _):
         return Reply(title="System", text=P.system_status_text())
+
+    def c_engine(self, rest, _):
+        """'engine': ARMSTRONG's own AI engine (llama.cpp, no Ollama). setup / update / native / ollama / quick on|off /
+        speedup on|off / unload."""
+        from armstrong.services import brain
+        low = rest.lower().strip()
+        if low in ("", "status", "info"):
+            return Reply(brain.status_text())
+        m = re.match(r"(folder|dir|drive|move)\s+(.+)$", rest.strip(), re.I)
+        if m:
+            where = m.group(2).strip().strip('"')
+            if re.fullmatch(r"[A-Za-z]:?\\?", where):           # just a drive letter: D or D: or D:\
+                where = where[0].upper() + ":\\ARMSTRONG"
+            if brain.runtime() or brain.model("main") or brain.model("quick"):
+                return Reply(f"Moving the engine's files to {brain.target_for(where)}...", action="brain_move", arg=where)
+            return Reply(brain.move_to(where))
+        m = re.match(r"(setup|set up|install)\s+(.+)$", rest.strip(), re.I)
+        if m and not brain.runtime():
+            where = m.group(2).strip().strip('"')
+            if re.fullmatch(r"[A-Za-z]:?\\?", where):
+                where = where[0].upper() + ":\\ARMSTRONG"
+            msg = brain.move_to(where)
+            return Reply(msg + " Setting up ARMSTRONG's own engine there now (about 7 GB)...", action="brain_setup", arg="")
+        if low in ("setup", "set up", "install", "get"):
+            return Reply("Setting up ARMSTRONG's own engine: llama.cpp, a small model for quick replies and the 9B main model. "
+                         "This downloads about 7 GB (less if Ollama already has the models); you can keep chatting meanwhile.",
+                         action="brain_setup", arg="")
+        if low in ("update", "upgrade"):
+            return Reply("Getting the newest llama.cpp...", action="brain_setup", arg="update")
+        if low in ("native", "own", "on", "use", "armstrong", "llama", "llama.cpp"):
+            return Reply(brain.use("native"))
+        if low in ("ollama", "off"):
+            return Reply(brain.use("ollama"))
+        m = re.match(r"(quick|speedup|speed)\s+(on|off)$", low)
+        if m:
+            key = "quick_replies" if m.group(1) == "quick" else "speedup"
+            brain.set_option(key, m.group(2) == "on")
+            what = "Quick replies from the small model" if key == "quick_replies" else "The speed boost (guessing ahead)"
+            return Reply(f"{what}: {m.group(2)}.")
+        if low in ("unload", "stop", "free", "restart"):
+            brain.stop()
+            return Reply("Both models are unloaded, so the graphics memory is free. They load again with your next message.")
+        return Reply("Try: engine, engine setup, engine folder D:\\ARMSTRONG, engine update, engine native, engine ollama, "
+                     "engine quick on|off, engine speedup on|off, engine unload.")
 
     def c_desktop(self, rest, _):
         """'desktop': get the desktop app (or open it if it's already here). 'desktop update' gets the newest one."""

@@ -22,7 +22,10 @@ def generate(prompt, negative="", width=0, height=0):
     cfg = store.get("imagegen", {})
     folder = Path(store.get("imagegen.folder", "") or (Path.home() / "Pictures" / "ARMSTRONG"))
     folder.mkdir(parents=True, exist_ok=True)
-    if cfg.get("free_vram", True) and store.get("model"):
+    from armstrong.services import brain
+    if cfg.get("free_vram", True) and brain.active():
+        brain.stop("main")                # the picture gets the graphics memory; the main model reloads on the next message
+    elif cfg.get("free_vram", True) and store.get("model"):
         try:
             P.run_hidden(["ollama", "stop", store.get("model")], capture_output=True, timeout=20)
         except Exception:

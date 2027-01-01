@@ -415,6 +415,10 @@ def _after_command(E, r):
         bg(_check_updates, E, False)
     elif a == "update_install":
         bg(_install_update, E)
+    elif a == "brain_setup":
+        bg(_brain_setup, E, r.arg or "")
+    elif a == "brain_move":
+        bg(_brain_move, E, r.arg)
     elif a == "timer":
         secs, label = r.arg
         bg(_timer, E, secs, label)
@@ -425,6 +429,85 @@ def _after_command(E, r):
         return
     if r.text or r.items or r.title:
         E.emit("reply", _reply_dict(r))
+
+
+def _brain_setup(E, arg=""):
+    """ARMSTRONG's own engine: download llama.cpp and the two models, test them and switch over. Steps go to the chat,
+    details to the 'brain-status' line and 'brain-prog' bar in Settings > AI model."""
+    from armstrong.services import brain
+    if getattr(E, "brain_busy", False):
+        return E.say("ARMSTRONG's own engine is already being set up.", "dim")
+    E.brain_busy = True
+    last = {"step": "", "pct": -10}
+
+    def prog(text, pct=None):
+        E.status("brain-status", text + (f"  {pct}%" if pct is not None else ""))
+        E.emit("progress", {"key": "brain-prog", "pct": pct if pct is not None else 0})
+        step = text.rstrip(".")
+        if step != last["step"]:                  # the chat gets each step once, not every percent
+            last.update(step=step, pct=-10)
+            E.say(text if text.endswith("...") else text + "...", "dim", key="brain-step")
+        elif pct is not None and pct >= last["pct"] + 10:
+            last["pct"] = pct
+            E.say(f"{step}... {pct}%", "dim", key="brain-step")
+    try:
+        ok, msg = brain.run_setup(prog, update_runtime=(arg == "update"))
+    finally:
+        E.brain_busy = False
+    E.status("brain-status", msg)
+    E.say(msg, "accent" if ok else "alert")
+    E.emit("settings_changed", {})
+
+
+def _brain_move(E, folder):
+    from armstrong.services import brain
+    try:
+        msg = brain.move_to(folder, lambda t, p=None: E.status("brain-status", t + (f"  {p}%" if p is not None else "")))
+    except Exception as ex:
+        msg = f"Couldn't move the engine's files: {ex}"
+    E.status("brain-status", msg)
+    E.say(msg, "accent")
+    E.emit("settings_changed", {})
+
+
+@rpc("brain.move")
+def brain_move_rpc(E, folder):
+    bg(_brain_move, E, folder)
+    return f"Moving the engine's files to {__import__('armstrong.services.brain', fromlist=['x']).target_for(folder)}..."
+
+
+@rpc("brain.status")
+def brain_status(E):
+    from armstrong.services import brain
+    return dict(brain.status(), text=brain.status_text(), busy=bool(getattr(E, "brain_busy", False)))
+
+
+@rpc("brain.setup")
+def brain_setup_rpc(E, update=False):
+    bg(_brain_setup, E, "update" if update else "")
+    return True
+
+
+@rpc("brain.use")
+def brain_use(E, engine):
+    from armstrong.services import brain
+    msg = brain.use(engine)
+    E.emit("settings_changed", {})
+    return msg
+
+
+@rpc("brain.set")
+def brain_set(E, name, value):
+    from armstrong.services import brain
+    brain.set_option(name, value)
+    return True
+
+
+@rpc("brain.unload")
+def brain_unload(E):
+    from armstrong.services import brain
+    brain.stop()
+    return "Both models are unloaded, so the graphics memory is free. They load again with your next message."
 
 
 def _timer(E, secs, label):
@@ -711,7 +794,7 @@ def settings_status(E):
         except Exception:
             music_ok = False
     return {"custom": True, "startup": None, "music": music_ok, "home": s["home_enabled"] and bool(home.devices()),
-            "model": bool(s["model"]), "mail": mail.configured(), "web": bool(s["web"]["overview"] and s["model"]),
+            "model": bool(s["model"]) or (s.get("engine") == "native" and bool((s.get("brain") or {}).get("models", {}).get("main"))), "mail": mail.configured(), "web": bool(s["web"]["overview"] and (s["model"] or s.get("engine") == "native")),
             "updates": bool(updater.channel_url()), "help": None, "memory": memory.enabled(), "desktop": None}
 
 

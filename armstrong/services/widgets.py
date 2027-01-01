@@ -399,8 +399,9 @@ def refresh_slow(w):
 
 def _ask(prompt, num_predict=200, temperature=0.8):
     from armstrong.services import ai
+    from armstrong.services import brain
     model = store.get("model")
-    if not model:
+    if not model and not brain.active():
         raise RuntimeError("no AI model chosen (Settings > AI model)")
     parts = []
     ai.stream_chat(model, [{"role": "user", "content": prompt}], parts.append,

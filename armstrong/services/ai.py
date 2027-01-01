@@ -1,4 +1,5 @@
-"""Chat with the local model through Ollama's HTTP API, streaming, with tool calling. No extra libraries."""
+"""Chat with the local model, streaming, with tool calling: through ARMSTRONG's own engine (llama.cpp, see brain.py)
+when it's set up, otherwise through Ollama's HTTP API. No extra libraries."""
 import datetime
 import json
 import urllib.error
@@ -112,6 +113,9 @@ _NO_THINK = set()      # models that don't accept the 'think' switch
 
 
 def stream_chat(model, messages, on_text, tools=None, cancelled=lambda: False, options=None, on_think=None):
+    from armstrong.services import brain
+    if brain.active():                    # ARMSTRONG's own engine (llama.cpp): the main model does this
+        return brain.stream_chat("main", messages, on_text, tools, cancelled, options, on_think)
     body = {"model": model, "messages": messages, "stream": True, "keep_alive": store.get("keep_alive", "30m"),
             "options": {"temperature": 0.4, "num_ctx": ctx_size(), **(options or {})}}
     if tools:
@@ -157,6 +161,9 @@ def overview_problem():
     """Why there can't be an AI overview right now (None = there can)."""
     if not store.get("web.overview", True):
         return "AI overviews are switched off (Settings > Web & search)."
+    from armstrong.services import brain
+    if brain.active():
+        return None
     if not store.get("model"):
         return "No AI overview: pick a model in Settings > AI model."
     if not models.ollama_running():
@@ -184,6 +191,7 @@ class Chat:
         self.max_history = max_history
         self.cancelled = False
         self.on_think = None
+        self.last_role, self.route_reason = "main", ""      # which model answered last, and why (ARMSTRONG's own engine)
 
     def reset(self):
         self.history = []
@@ -192,22 +200,49 @@ class Chat:
         return stream_chat(model, messages, on_text, tools, cancelled=lambda: self.cancelled, on_think=self.on_think)
 
     def turn(self, user_text, available, on_text, on_tool=lambda name, args: None):
+        from armstrong.services import brain
+        native = brain.active()
         model = store.get("model")
-        if not model:
-            return "No AI model is chosen yet. Open Settings > AI model."
-        if not models.ollama_running() and not models.start_ollama():
-            return "Couldn't reach the AI engine. " + models.start_problem_text()
+        if not native:
+            if not model:
+                return "No AI model is chosen yet. Open Settings > AI model."
+            if not models.ollama_running() and not models.start_ollama():
+                return "Couldn't reach the AI engine. " + models.start_problem_text()
         self.cancelled = False
         tools = tools_for(available)
+        earlier = list(self.history)
         self.history.append({"role": "user", "content": user_text})
         self.history = self.history[-self.max_history:]
         from armstrong.services import memory
         note = memory.prompt_block(user_text) if memory.enabled() else ""
+        self.last_role = "main"
+        if native and brain.quick_on():
+            from armstrong.services import router
+            try:
+                from armstrong.services import home
+                names = [d.get("name", "") for d in home.devices()] if home.enabled() else []
+            except Exception:
+                names = []
+            role, self.route_reason = router.pick(user_text, earlier, names)
+            if role == "quick":
+                msgs = [{"role": "system", "content": router.quick_prompt(system_prompt(False, note, False))}] + self.history[-8:]
+                try:
+                    said = brain.quick_reply(msgs, on_text, cancelled=lambda: self.cancelled)
+                except Exception:
+                    said = None                   # the small model had a problem: the main one answers instead
+                if said is not None:
+                    self.last_role = "quick"
+                    self.history.append({"role": "assistant", "content": said})
+                    return None
         for _ in range(4):
             can = bool(tools) and any(t["function"]["name"] == "remember" for t in tools)
             msgs = [{"role": "system", "content": system_prompt(bool(tools), note, can)}] + self.history
             try:
                 text, calls = self._stream(model, msgs, tools, on_text)
+            except RuntimeError as e:
+                if native:
+                    return str(e)                 # e.g. "The main model couldn't start: there isn't enough graphics memory free"
+                raise
             except urllib.error.HTTPError as e:
                 if e.code == 400 and tools and b"does not support tools" in (getattr(e, "detail", None) or e.read()):
                     tools = []
@@ -230,5 +265,5 @@ class Chat:
                     result = self.run_tool(name, args)
                 except Exception as e:
                     result = f"Tool error: {e}"
-                self.history.append({"role": "tool", "content": str(result)[:4000], "tool_name": name})
+                self.history.append({"role": "tool", "content": str(result)[:4000], "tool_name": name, "tool_call_id": c.get("id", "")})
         return None

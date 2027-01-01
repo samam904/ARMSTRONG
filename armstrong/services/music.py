@@ -238,8 +238,32 @@ def _launch_hidden(word, image, exe, args):
                 except Exception:
                     continue
     if started:
-        threading.Thread(target=P.hide_windows, args=(image, 40), daemon=True).start()
+        stop = _HIDERS.setdefault(image.lower(), threading.Event())
+        stop.clear()
+        threading.Thread(target=P.hide_windows, args=(image, 40, stop), daemon=True).start()
     return started
+
+
+_HIDERS = {}      # program file name -> Event that stops the start-up window hiding (set when we have to show it)
+
+
+def _bring_up(image):
+    """Show a music app's window after all (and stop the start-up hiding, so it stays up)."""
+    ev = _HIDERS.get(image.lower())
+    if ev:
+        ev.set()
+    time.sleep(0.5)
+    return P.show_windows(image)
+
+
+def music_log(line):
+    """A short private log of music problems (data folder, music.log, newest last), for troubleshooting."""
+    try:
+        f = store.path("music.log")
+        old = f.read_text(encoding="utf-8").splitlines()[-99:] if f.exists() else []
+        store.write_private(f, "\n".join(old + [time.strftime("%Y-%m-%d %H:%M:%S ") + str(line)[:300]]) + "\n")
+    except Exception:
+        pass
 
 
 # ======================================================================= Apple Music via Cider
@@ -382,6 +406,45 @@ class Cider(Provider):
                     return True
         return False
 
+    def _playing(self):
+        """True/False from Cider's own 'is anything playing' answer; None if this Cider can't say."""
+        try:
+            r = self._req("is-playing", method="GET", timeout=1.5)
+        except Exception:
+            return None
+        v = r.get("is_playing", r.get("isPlaying")) if isinstance(r, dict) else None
+        return bool(v) if v is not None else None
+
+    def _wait_playing(self, secs):
+        end = time.time() + secs
+        while True:
+            p = self._playing()
+            if p is None or p:
+                return True if p is None else p
+            if time.time() >= end:
+                return False
+            time.sleep(0.25)
+
+    def _make_audible(self, t):
+        """Cider can switch to the song and then sit there paused, with no sound: this happens most when it was
+        started out of sight and hasn't played anything since. Check it's really playing; if not, press play;
+        if it still won't, bring its window up (a hidden window can stop it starting) and press play again."""
+        if self._wait_playing(2.5):
+            return True
+        music_log(f"cider: switched to '{t.get('title', '')}' but it isn't playing - pressing play")
+        for step in ("play", "show"):
+            if step == "show":
+                shown = _bring_up("Cider.exe")
+                music_log(f"cider: still silent - {'brought its window up' if shown else 'no window to bring up'}")
+            try:
+                self._req("play")             # never a play/pause toggle: that would pause a song that was just slow to load
+            except Exception as e:
+                music_log(f"cider: play failed: {e}")
+                continue
+            if self._wait_playing(3.0):
+                return True
+        return False
+
     def start_queue(self, first, rest=()):
         self.ensure()
         self._gen += 1
@@ -392,7 +455,12 @@ class Cider(Provider):
         except Exception:
             pass
         if not self._play_exact(first):
+            music_log(f"cider: didn't switch to '{first.get('title', '')}'")
             return False
+        if not self._make_audible(first):
+            music_log("cider: never started playing")
+            raise RuntimeError("Cider picked the song but won't start playing it. I've brought Cider's window up: check it's "
+                               "signed in to Apple Music and press play there once. After that, ARMSTRONG can start songs again.")
         log_play(first)
         rest = list(rest)
 

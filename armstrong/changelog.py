@@ -1,6 +1,17 @@
 """What changed in each version, newest first. Shown by the PATCH NOTES button and the 'patch notes' command."""
 
 CHANGES = [
+    ("1.4.0", [
+        "New: ARMSTRONG's own AI engine, no Ollama needed. ARMSTRONG runs llama.cpp itself with two models, the way PewDiePie's Ajax does: a small 0.8B model answers greetings and small talk almost instantly, and a 9B model does everything else (music, home, mail, the web, code). Both stay loaded, so replies start straight away. Type 'engine setup' or use Settings > AI model > SET UP.",
+        "Models you already have in Ollama are reused, so there's nothing to download twice. 'engine folder D:\\ARMSTRONG' keeps the engine's files (about 7 GB) on another drive.",
+        "Speed boost: with models that support it (Qwen3.5), the main model guesses ahead and checks its guesses, so it writes faster.",
+        "Private by design: the engine only listens on your own PC, with a new secret key every time, and has no web page.",
+        "Gaming friendly: UNLOAD (or 'engine unload') frees the graphics memory, closing ARMSTRONG frees it too, and with 'While gaming' chosen the main model unloads itself after a few idle minutes. Making a picture frees it first as well.",
+        "Ollama still works exactly as before: 'engine ollama' switches back any time.",
+        "For making your own ARMSTRONG models: a training kit is in the 'training' folder on GitHub (see its guide).",
+        "Fixed: songs that never started. Cider could switch to a song and then sit there paused with no sound (mostly when ARMSTRONG had started it out of sight, which the desktop app does). ARMSTRONG now checks the song is really playing, presses play if it isn't, brings Cider's window up if it still won't start, and tells you what to check instead of saying 'Now playing'. Problems are noted in music.log in your ARMSTRONG folder.",
+        "Fixed: an error at the end of the desktop app's start-up loading bar.",
+    ]),
     ("1.3.1", [
         "New: the ARMSTRONG desktop app. Type 'desktop' (or use Settings > Updates) to get it: a proper window with a tray icon, in the same green retro style, with every feature. It runs this same ARMSTRONG underneath, so your settings, memories, widgets, music and home set-ups come with you, and this terminal version keeps working too.",
         "The open-anywhere hotkey can open the desktop app or this terminal version (Settings > Start & window in the desktop app).",
