@@ -1,6 +1,10 @@
 """What changed in each version, newest first. Shown by the PATCH NOTES button and the 'patch notes' command."""
 
 CHANGES = [
+    ("1.4.1", [
+        "Fixed: 'engine setup' stopped with 'Couldn't find a llama.cpp build for this computer'. llama.cpp now publishes its builds as pre-releases, so GitHub's 'latest release' had no Windows files. ARMSTRONG now looks through llama.cpp's recent releases and takes the newest complete build for your PC (the CUDA build for NVIDIA cards).",
+        "If GitHub is limiting requests (this happens a lot on VPNs), the engine set-up now says so in plain words.",
+    ]),
     ("1.4.0", [
         "New: ARMSTRONG's own AI engine, no Ollama needed. ARMSTRONG runs llama.cpp itself with two models, the way PewDiePie's Ajax does: a small 0.8B model answers greetings and small talk almost instantly, and a 9B model does everything else (music, home, mail, the web, code). Both stay loaded, so replies start straight away. Type 'engine setup' or use Settings > AI model > SET UP.",
         "Models you already have in Ollama are reused, so there's nothing to download twice. 'engine folder D:\\ARMSTRONG' keeps the engine's files (about 7 GB) on another drive.",

@@ -38,7 +38,9 @@ from pathlib import Path
 from armstrong.core import platform as P
 from armstrong.core import store
 
-RELEASE_API = "https://api.github.com/repos/ggml-org/llama.cpp/releases/latest"
+# Recent releases, not GitHub's "latest release": llama.cpp publishes its numbered builds (b1234) as pre-releases, and
+# "latest" points at its occasional version releases (v0.6.0), which can come without the Windows files.
+RELEASE_API = "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=30"
 HF = "https://huggingface.co"
 ROLES = ("quick", "main")
 
@@ -281,7 +283,7 @@ def choose_bundles(release, plat=None, vendor=None):
     """Which llama.cpp release files to try, best first: [(backend, [assets])]. Windows: the CUDA 13 build (with its
     DLL pack) for NVIDIA cards, then CUDA 12, Vulkan (AMD, Intel and NVIDIA) and finally plain CPU."""
     plat = plat or ("win" if P.WIN else "linux")
-    assets = release.get("assets", [])
+    assets = [a for a in release.get("assets", []) if a.get("state", "uploaded") == "uploaded"]   # not half-uploaded ones
     byname = {a["name"]: a for a in assets}
     tag = release.get("tag_name", "")
 
@@ -310,6 +312,36 @@ def choose_bundles(release, plat=None, vendor=None):
         for a in find(r"^llama-.*-bin-ubuntu-x64\.(tar\.gz|zip)$")[:1]:
             out.append(("cpu", [a]))
     return tag, out
+
+
+def pick_release(data, vendor=None, plat=None):
+    """From GitHub's list of releases (newest first), the newest one with the best build for this PC: for an NVIDIA
+    card on Windows that's a CUDA build with its DLL pack. Failing that, the newest with any build that runs here.
+    Returns (release, tag, bundles); bundles is empty if nothing fits."""
+    plat = plat or ("win" if P.WIN else "linux")
+    rels = [r for r in (data if isinstance(data, list) else [data]) if isinstance(r, dict) and not r.get("draft")]
+    want = "cuda" if (vendor == "nvidia" and plat == "win") else ("vulkan" if vendor in ("nvidia", "amd", "intel", "other") else "cpu")
+    fallback = None
+    for r in rels:
+        tag, bundles = choose_bundles(r, plat, vendor)
+        if not bundles:
+            continue
+        fallback = fallback or (r, tag, bundles)
+        backend, assets = bundles[0]
+        if backend.startswith(want) and (want != "cuda" or len(assets) == 2):
+            return r, tag, bundles
+    return fallback or (None, "", [])
+
+
+def _releases():
+    try:
+        return _get_json(store.get("brain.release_api") or RELEASE_API)
+    except urllib.error.HTTPError as e:
+        if e.code in (403, 429):
+            raise RuntimeError("GitHub is limiting how often it can be asked right now (this happens a lot on VPNs, "
+                               "because many people share the same address). Try again in a few minutes, or switch "
+                               "your VPN to another server.") from None
+        raise RuntimeError(f"GitHub didn't answer properly ({e.code}). Try again in a few minutes.") from None
 
 
 def _safe_extract(archive: Path, target: Path):
@@ -381,10 +413,10 @@ def install_runtime(progress=lambda text, pct=None: None, cancel=lambda: False, 
     vendor, _ = gpu_vendor()
     if release is None:
         progress("Finding the newest llama.cpp...", None)
-        release = _get_json(store.get("brain.release_api") or RELEASE_API)
-    tag, bundles = choose_bundles(release, vendor=vendor)
+        release = _releases()
+    _, tag, bundles = pick_release(release, vendor=vendor)
     if not bundles:
-        raise RuntimeError("Couldn't find a llama.cpp build for this computer in its latest release.")
+        raise RuntimeError("Couldn't find a llama.cpp build for this computer in llama.cpp's recent releases.")
     root = _sub("runtime")
     problems = []
     for backend, assets in bundles:
